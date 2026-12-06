@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   demo:
+    timeout-minutes: 30
     name: Run end-to-end pipeline demo
     runs-on: ubuntu-latest
     strategy:
