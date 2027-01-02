@@ -11,6 +11,7 @@ Machine-checked claims are the rows [`make check`](./Makefile) writes into [`res
 **STATUS: WORK-IN-PROGRESS — not A yet**
 
 - GitHub About is a repository setting this change cannot write. The observed text and a replacement are in [Author and About](#author-and-about).
+- The separate **CPU tests for projects 05 and 06** job installs the optional ML dependencies and requires both full suites to pass without skips. It runs offline after installation and does not change the lightweight matrix below.
 - The old "Strong" list is not what this matrix measured. `06-lora-finetune` is `Unverified` because tests import `datasets`, `peft`, `transformers`, and `torch`, and `requirements-check.txt` does not install those. `20-llm-eval-benchmark` is `Default-mock` because `app/api/benchmark.py` builds `MockLLMClient` on the evaluate route. `05-vector-db-manager` is `Unverified` because `embeddings/manager.py` imports `sentence_transformers`.
 - `12-prompt-eval-framework` and `16-kg-rag-fusion` are in the table. `16` can be `Strong` under the suite rule while its default NER provider stays the regex dictionary; that limit is in the row notes.
 - `make check` does not run `demo_pipeline.py`. Archived import results are in `archived_import` (`08` and `13` imported `app.main` on the refresh that wrote the JSON; `10` raised `ImportError`).
