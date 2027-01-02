@@ -66,6 +66,16 @@ class TrainingConfig:
         """
         from transformers import TrainingArguments
 
+        from inspect import signature
+
+        # Transformers 5 moved fractional warmup into warmup_steps.
+        if "warmup_ratio" in signature(TrainingArguments).parameters:
+            warmup = {"warmup_ratio": self.warmup_ratio}
+        else:
+            if not 0 <= self.warmup_ratio < 1:
+                raise ValueError("Fractional warmup_steps requires 0 <= warmup_ratio < 1")
+            warmup = {"warmup_steps": self.warmup_ratio}
+
         args = TrainingArguments(
             output_dir=self.output_dir,
             num_train_epochs=self.num_train_epochs,
@@ -74,7 +84,7 @@ class TrainingConfig:
             gradient_accumulation_steps=self.gradient_accumulation_steps,
             learning_rate=self.learning_rate,
             lr_scheduler_type=self.lr_scheduler_type,
-            warmup_ratio=self.warmup_ratio,
+            **warmup,
             weight_decay=self.weight_decay,
             max_grad_norm=self.max_grad_norm,
             fp16=self.fp16,

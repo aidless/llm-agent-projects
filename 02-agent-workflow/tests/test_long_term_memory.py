@@ -10,7 +10,22 @@ from memory.long_term import LongTermMemory
 
 
 @pytest.fixture
-def temp_chroma_dir():
+def temp_chroma_dir(monkeypatch):
+    # Keep Chroma's real persistence, queries, updates and deletes. Only the
+    # text-to-vector step uses a local fixture instead of an ONNX download.
+    from chromadb.api.types import DefaultEmbeddingFunction
+    import numpy as np
+
+    def encode(self, input):
+        vectors = []
+        for document in input:
+            vector = np.zeros(128, dtype=np.float32)
+            for char in document:
+                vector[ord(char) % len(vector)] += 1
+            vectors.append(vector / max(float(np.linalg.norm(vector)), 1.0))
+        return vectors
+
+    monkeypatch.setattr(DefaultEmbeddingFunction, "__call__", encode)
     """创建临时 ChromaDB 目录"""
     tmp_dir = tempfile.mkdtemp(prefix="test_chroma_")
     yield tmp_dir

@@ -176,23 +176,27 @@ class TestModelLoader:
         from models.model_loader import ModelLoader
         from models.lora_config import LoRAConfig
 
-        # mock 模型
-        mock_model = MagicMock()
-        mock_model.num_parameters.return_value = 7000000000
-        mock_model.gradient_checkpointing_enable = MagicMock()
-        mock_model.enable_input_require_grads = MagicMock()
-        mock_model.print_trainable_parameters = MagicMock()
-        mock_auto_model.from_pretrained.return_value = mock_model
+        # Use a real CPU module: traversing an unbounded MagicMock as a
+        # torch module never terminates, and PEFT returns an adapter wrapper.
+        from transformers import LlamaConfig, LlamaForCausalLM
+        from peft import PeftModel
 
-        lora_config = LoRAConfig(r=8, lora_alpha=16)
-        loader = ModelLoader(
-            model_name_or_path="test-model",
-            use_gradient_checkpointing=True,
-            torch_dtype="auto",
-        )
-
-        model = loader.load_base_model(lora_config=lora_config)
-        assert model is mock_model
+        base = LlamaForCausalLM(LlamaConfig(
+            vocab_size=32, hidden_size=16, intermediate_size=32,
+            num_hidden_layers=1, num_attention_heads=2, num_key_value_heads=2,
+        ))
+        mock_auto_model.from_pretrained.return_value = base
+        loader = ModelLoader(model_name_or_path="test-model",
+                             use_gradient_checkpointing=True, torch_dtype="auto")
+        model = loader.load_base_model(lora_config=LoRAConfig(r=8, lora_alpha=16))
+        mock_auto_model.from_pretrained.assert_called_once()
+        assert isinstance(model, PeftModel)
+        assert model.get_base_model() is base
+        assert base.is_gradient_checkpointing
+        trainable = [name for name, p in model.named_parameters() if p.requires_grad]
+        assert trainable and all("lora_" in name for name in trainable)
+        for target in ("q_proj", "k_proj", "v_proj", "o_proj"):
+            assert any(f".{target}.lora_A." in name for name in trainable)
 
     @requires_heavy_imports
     @patch("transformers.AutoTokenizer")

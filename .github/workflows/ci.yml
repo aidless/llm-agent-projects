@@ -103,7 +103,7 @@ jobs:
           python -m pip install --index-url https://download.pytorch.org/whl/cpu torch==2.15.0
           python -m pip install pytest pytest-asyncio pytest-timeout pydantic-settings python-dotenv httpx \
             sentence-transformers==6.2.0 datasets==5.1.0 transformers==5.27.1 peft==0.21.2 \
-            accelerate bitsandbytes sentencepiece
+            accelerate bitsandbytes sentencepiece chromadb
           python -m pip check
       - name: Run both suites without downloading weights or skipping heavy imports
         env:
@@ -126,7 +126,16 @@ jobs:
               report = Path(os.environ['RUNNER_TEMP']) / (project + '.xml')
               cases = list(ElementTree.parse(report).iter('testcase'))
               assert len(cases) >= count, project
-              assert not any(c.find(tag) is not None for c in cases for tag in ('skipped', 'failure', 'error')), project
+              assert not any(c.find(tag) is not None for c in cases for tag in ('failure', 'error')), project
+              # The private July v2 dataset is not distributed in this repository.
+              optional = {'test_train_split_loadable', 'test_test_split_isolated',
+                          'test_audit_json_schema', 'test_splits_json_has_seed'}
+              for case in cases:
+                  skip = case.find('skipped')
+                  if skip is not None:
+                      assert project == '06-lora-finetune'
+                      assert case.get('classname', '').endswith('test_audit_split.TestRealData')
+                      assert case.get('name') in optional and 'audit dir not found' in skip.get('message', '')
           PY
 
   verify:
