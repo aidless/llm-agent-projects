@@ -61,6 +61,8 @@ class TestTrainingConfig:
             bf16=False,
         )
         args = config.to_transformers_args()
+        import math
+        assert args.get_warmup_steps(101) == math.ceil(101 * config.warmup_ratio)
         assert args.num_train_epochs == 1
         assert args.output_dir == "./test_output"
 
